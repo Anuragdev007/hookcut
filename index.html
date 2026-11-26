@@ -135,8 +135,8 @@ td button{background:#2a2a3a;color:var(--txt);border:0;border-radius:7px;padding
 </main>
 
 <script>
-/* ===== config: set a license-check URL to enable paid Pro (e.g. a Gumroad/Dodo license verify proxy) ===== */
-const PRO = { verifyUrl: '', buyUrl: '' };
+/* ===== config: Gumroad product for Hookcut Pro (fill in once the product exists) ===== */
+const PRO = { gumroadProductId: '', buyUrl: '', price: '$9/month' };
 
 const $ = id => document.getElementById(id);
 const W = 1080, H = 1920;
@@ -335,21 +335,36 @@ $('exp').onclick = async () => {
   window.__lastExport = { size: blob.size, type: blob.type, url };
 };
 
-/* ---------- Pro ---------- */
+/* ---------- Pro (Gumroad license keys, checked straight from the browser) ---------- */
+async function checkKey(key) {
+  const r = await fetch('https://api.gumroad.com/v2/licenses/verify', { method: 'POST', body: new URLSearchParams({ product_id: PRO.gumroadProductId, license_key: key, increment_uses_count: 'false' }) });
+  const j = await r.json();
+  if (!j.success) return false;
+  const p = j.purchase || {};
+  return !(p.refunded || p.chargebacked || p.disputed || p.subscription_ended_at || p.subscription_cancelled_at || p.subscription_failed_at);
+}
 function renderPro() {
   const box = $('proBox');
-  if (isPro) { box.innerHTML = '<p class="small" style="color:var(--ok)">Pro active — no watermark.</p>'; return; }
-  if (!PRO.verifyUrl) { box.innerHTML = '<p class="small">Pro is coming soon.</p>'; return; }
-  box.innerHTML = `<label>License key</label><div class="row"><input id="lic" type="text" placeholder="XXXX-XXXX-XXXX"><button class="btn" id="licGo" style="flex:.35">Unlock</button></div>${PRO.buyUrl ? `<p class="small"><a style="color:var(--acc)" href="${PRO.buyUrl}" target="_blank" rel="noopener">Get Pro</a></p>` : ''}<div class="small" id="licMsg"></div>`;
+  if (isPro) { box.innerHTML = '<p class="small" style="color:var(--ok)">Pro active — no watermark.</p><button class="btn sec" id="licOut" style="margin-top:6px">Remove license from this browser</button>'; $('licOut').onclick = () => { isPro = false; store.set('pro', false); store.set('lic', ''); renderPro(); }; return; }
+  if (!PRO.gumroadProductId) { box.innerHTML = '<p class="small">Pro is coming soon.</p>'; return; }
+  box.innerHTML = `${PRO.buyUrl ? `<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px" href="${PRO.buyUrl}" target="_blank" rel="noopener">Get Pro – ${PRO.price}</a>` : ''}<label>Already bought? Paste your license key</label><div class="row"><input id="lic" type="text" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"><button class="btn" id="licGo" style="flex:.35">Unlock</button></div><div class="small" id="licMsg"></div>`;
   $('licGo').onclick = async () => {
+    const key = $('lic').value.trim(); if (!key) return;
     $('licMsg').textContent = 'Checking…';
     try {
-      const r = await fetch(PRO.verifyUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: $('lic').value.trim() }) });
-      const j = await r.json();
-      if (j.valid) { isPro = true; store.set('pro', true); renderPro(); } else $('licMsg').textContent = 'That key is not valid.';
-    } catch (e) { $('licMsg').textContent = 'Could not reach the license server.'; }
+      if (await checkKey(key)) { isPro = true; store.set('pro', true); store.set('lic', key); store.set('licAt', Date.now()); renderPro(); }
+      else $('licMsg').textContent = 'That key is not valid, or the subscription has ended.';
+    } catch (e) { $('licMsg').textContent = 'Could not reach Gumroad. Check your connection and try again.'; }
   };
 }
+// re-check a saved key on each visit (a cancelled subscription turns Pro off; offline keeps it for 7 days)
+(async () => {
+  const key = store.get('lic', ''); if (!isPro || !key || !PRO.gumroadProductId) return;
+  try { const ok = await checkKey(key); if (ok) store.set('licAt', Date.now()); else { isPro = false; store.set('pro', false); } }
+  catch (e) { if (Date.now() - store.get('licAt', 0) > 7 * 864e5) { isPro = false; store.set('pro', false); } }
+  renderPro();
+})();
+if (!PRO.gumroadProductId) { isPro = false; }
 renderPro();
 
 /* ---------- campaign tracker ---------- */
