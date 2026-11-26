@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hookcut – Shorts maker for clippers</title>
+<meta name="description" content="Turn any clip into a 9:16 Short with a hook, cold open, captions and progress bar. Runs 100% in your browser.">
+<style>
+:root{--bg:#0f0f14;--panel:#181822;--line:#2a2a38;--txt:#ececf3;--mut:#9a9ab0;--acc:#ffcc2e;--acc2:#ff4d6d;--ok:#3ddc97}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:12px 18px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:20px;letter-spacing:.5px}
+header h1 b{color:var(--acc)}
+nav{display:flex;gap:6px;margin-left:auto}
+nav button{background:none;border:1px solid var(--line);color:var(--mut);padding:7px 14px;border-radius:999px;cursor:pointer;font:inherit}
+nav button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
+main{display:none;padding:16px 18px;gap:18px}
+main.on{display:flex;flex-wrap:wrap}
+.col{flex:1 1 360px;min-width:300px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--mut)}
+label{display:block;margin:8px 0 4px;color:var(--mut);font-size:12px}
+input[type=text],input[type=number],input[type=url],textarea,select{width:100%;background:#0f0f16;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:8px 10px;font:inherit}
+textarea{min-height:70px;resize:vertical}
+input[type=range]{width:100%}
+.row{display:flex;gap:10px;align-items:center}
+.row>*{flex:1}
+.chk{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--txt);font-size:13px}
+.chk input{width:auto}
+.btn{background:var(--acc);color:#111;border:0;border-radius:10px;padding:11px 16px;font-weight:800;cursor:pointer;font-size:14px}
+.btn.sec{background:#2a2a3a;color:var(--txt);font-weight:600}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+#drop{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;color:var(--mut);cursor:pointer}
+#drop.hot{border-color:var(--acc);color:var(--txt)}
+.stage{display:flex;flex-direction:column;align-items:center;gap:10px;flex:0 0 auto}
+#cv{width:min(360px,80vw);aspect-ratio:9/16;background:#000;border-radius:14px;border:1px solid var(--line)}
+.small{font-size:12px;color:var(--mut)}
+.time{font-variant-numeric:tabular-nums}
+#status{min-height:20px}
+#dl a{color:var(--acc);font-weight:700}
+.bar{height:6px;background:#2a2a3a;border-radius:9px;overflow:hidden;width:min(360px,80vw)}
+.bar i{display:block;height:100%;width:0;background:var(--acc)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mut);font-weight:600;font-size:12px}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.p-ok{background:#163d2e;color:var(--ok)}.p-warn{background:#3d2e10;color:var(--acc)}.p-bad{background:#401622;color:var(--acc2)}.p-idle{background:#26263a;color:var(--mut)}
+td button{background:#2a2a3a;color:var(--txt);border:0;border-radius:7px;padding:6px 9px;cursor:pointer;font:inherit;font-size:12px}
+.pro{border-color:#5b4a14}
+</style>
+</head>
+<body>
+<header>
+  <h1>Hook<b>cut</b></h1>
+  <span class="small">Shorts maker for clippers · runs in your browser, nothing uploaded</span>
+  <nav><button data-tab="ed" class="on">Editor</button><button data-tab="tr">Campaign tracker</button></nav>
+</header>
+
+<main id="ed" class="on">
+  <div class="col">
+    <div class="card">
+      <h3>1 · Source clip</h3>
+      <div id="drop">Drop a video here or <u>choose a file</u><br><span class="small">MP4 / WebM / MOV from the campaign brief</span></div>
+      <input id="file" type="file" accept="video/*" hidden>
+      <div id="meta" class="small" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h3>2 · Cut</h3>
+      <div class="row"><div><label>Start (s)</label><input id="a" type="number" step="0.1" min="0" value="0"></div><div><label>End (s)</label><input id="b" type="number" step="0.1" min="0" value="0"></div></div>
+      <div class="small" id="dur"></div>
+      <label class="chk"><input id="coldOn" type="checkbox"> Cold open: show the best moment first</label>
+      <div class="row"><div><label>Moment at (s)</label><input id="coldAt" type="number" step="0.1" min="0" value="0"></div><div><label>Length (s)</label><input id="coldLen" type="number" step="0.1" min="0.5" value="2.5"></div></div>
+      <div class="row" style="margin-top:8px"><button class="btn sec" id="setA">Start = playhead</button><button class="btn sec" id="setB">End = playhead</button><button class="btn sec" id="setC">Moment = playhead</button></div>
+    </div>
+    <div class="card">
+      <h3>3 · Layout</h3>
+      <label>Frame</label>
+      <select id="layout"><option value="blur">Fit + blurred background (keeps whole shot)</option><option value="crop">Fill (crop to 9:16)</option><option value="solid">Fit + black bars</option></select>
+      <label>Crop position (Fill mode)</label><input id="cx" type="range" min="0" max="1" step="0.01" value="0.5">
+      <label>Zoom (fit modes)</label><input id="zoom" type="range" min="1" max="1.8" step="0.01" value="1">
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="cv" width="1080" height="1920"></canvas>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="row" style="width:min(360px,80vw)"><button class="btn sec" id="play" disabled>▶ Preview</button><button class="btn" id="exp" disabled>Export Short</button></div>
+    <div id="status" class="small"></div>
+    <div id="dl"></div>
+    <video id="vid" playsinline crossorigin="anonymous" style="width:min(360px,80vw);border-radius:10px" controls></video>
+    <div class="small">Scrub the player above to pick moments.</div>
+  </div>
+
+  <div class="col">
+    <div class="card">
+      <h3>4 · Hook &amp; text</h3>
+      <label>Hook (top of the screen)</label>
+      <textarea id="hook" placeholder="He did NOT expect this ending 😳"></textarea>
+      <div class="row"><div><label>Hook style</label><select id="hookStyle"><option value="box">White box</option><option value="yellow">Yellow outline</option><option value="red">Red box</option></select></div><div><label>Show hook</label><select id="hookWhen"><option value="all">Whole video</option><option value="3">First 3 s</option><option value="5">First 5 s</option></select></div></div>
+      <label>Bottom text / call to action (optional)</label>
+      <input id="cta" type="text" placeholder="Follow for part 2">
+      <label>Captions (.srt, optional, timed to the source clip)</label>
+      <input id="srt" type="file" accept=".srt,.vtt,text/plain">
+      <div class="small" id="srtInfo"></div>
+      <label class="chk"><input id="pbar" type="checkbox" checked> Progress bar (keeps viewers to the end)</label>
+    </div>
+    <div class="card pro">
+      <h3>Hookcut Pro</h3>
+      <div class="small">Free exports carry a small "hookcut" mark. Pro removes it and adds batch export.</div>
+      <div id="proBox"></div>
+    </div>
+  </div>
+</main>
+
+<main id="tr">
+  <div class="col" style="flex-basis:100%">
+    <div class="card">
+      <h3>Add campaign</h3>
+      <div class="row">
+        <div><label>Campaign</label><input id="cName" type="text" placeholder="SEGA Black Friday"></div>
+        <div><label>Link</label><input id="cLink" type="url" placeholder="https://"></div>
+        <div style="flex:.4"><label>$ per 1k views</label><input id="cRate" type="number" step="0.01" min="0"></div>
+        <div style="flex:.5"><label>Submit window (min)</label><input id="cWin" type="number" min="1" value="30"></div>
+        <div style="flex:.35;align-self:flex-end"><button class="btn" id="cAdd">Add</button></div>
+      </div>
+      <div class="small" style="margin-top:8px">Mark a clip as posted the moment it goes live — Hookcut counts down the submit window and alerts you before it closes.</div>
+    </div>
+    <div class="card">
+      <h3>Campaigns</h3>
+      <table><thead><tr><th>Campaign</th><th>$ / 1k</th><th>Status</th><th>Clip URL</th><th></th></tr></thead><tbody id="cRows"></tbody></table>
+      <div class="small" id="cEmpty">No campaigns yet.</div>
+    </div>
+  </div>
+</main>
+
+<script>
+/* ===== config: set a license-check URL to enable paid Pro (e.g. a Gumroad/Dodo license verify proxy) ===== */
+const PRO = { verifyUrl: '', buyUrl: '' };
+
+const $ = id => document.getElementById(id);
+const W = 1080, H = 1920;
+const cv = $('cv'), g = cv.getContext('2d'), vid = $('vid');
+let loaded = false, actx = null, aDest = null, monitor = null, caps = [], seq = null, exporting = false, isPro = false;
+const store = { get(k, d) { try { const v = localStorage.getItem('hc_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('hc_' + k, JSON.stringify(v)); } catch (e) {} } };
+isPro = !!store.get('pro', false);
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('main').forEach(m => m.classList.toggle('on', m.id === b.dataset.tab));
+});
+
+/* ---------- load video ---------- */
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('hot'); };
+drop.ondragleave = () => drop.classList.remove('hot');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('hot'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); };
+$('file').onchange = e => e.target.files[0] && loadFile(e.target.files[0]);
+function loadFile(f) {
+  vid.src = URL.createObjectURL(f);
+  vid.onloadedmetadata = () => {
+    loaded = true;
+    $('meta').textContent = `${f.name} · ${vid.videoWidth}×${vid.videoHeight} · ${vid.duration.toFixed(1)} s`;
+    $('a').value = 0; $('b').value = Math.min(vid.duration, 59).toFixed(1); $('coldAt').value = Math.min(vid.duration * .6, vid.duration - 3).toFixed(1);
+    $('play').disabled = $('exp').disabled = false; upd();
+    store.set('lastName', f.name.replace(/\.[^.]+$/, ''));
+  };
+}
+function ensureAudio() {
+  if (actx) { actx.resume(); return; }
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  const src = actx.createMediaElementSource(vid);
+  aDest = actx.createMediaStreamDestination();
+  monitor = actx.createGain(); monitor.gain.value = 1;
+  src.connect(aDest); src.connect(monitor); monitor.connect(actx.destination);
+}
+
+/* ---------- segments ---------- */
+const num = id => Math.max(0, parseFloat($(id).value) || 0);
+function segments() {
+  const d = vid.duration || 0, a = Math.min(num('a'), d), b = Math.min(Math.max(num('b'), a + .5), d);
+  const s = [];
+  if ($('coldOn').checked) { const c = Math.min(num('coldAt'), Math.max(0, d - .5)); s.push({ a: c, b: Math.min(d, c + Math.max(.5, num('coldLen'))), cold: true }); }
+  s.push({ a, b });
+  return s;
+}
+function upd() {
+  if (!loaded) return;
+  const s = segments(), tot = s.reduce((t, x) => t + x.b - x.a, 0);
+  $('dur').textContent = `Short length: ${tot.toFixed(1)} s` + (tot > 60 ? ' — over 60 s, too long for Shorts!' : tot > 59 ? ' — at the 60 s limit' : '');
+}
+['a', 'b', 'coldOn', 'coldAt', 'coldLen'].forEach(id => $(id).addEventListener('input', upd));
+$('setA').onclick = () => { $('a').value = vid.currentTime.toFixed(1); upd(); };
+$('setB').onclick = () => { $('b').value = vid.currentTime.toFixed(1); upd(); };
+$('setC').onclick = () => { $('coldAt').value = vid.currentTime.toFixed(1); $('coldOn').checked = true; upd(); };
+
+/* ---------- captions ---------- */
+$('srt').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  caps = parseSubs(await f.text());
+  $('srtInfo').textContent = caps.length ? `${caps.length} caption lines loaded` : 'No captions found in that file';
+};
+function parseSubs(t) {
+  const out = [], re = /(\d+:)?(\d+):(\d+)[.,](\d+)\s*-->\s*(\d+:)?(\d+):(\d+)[.,](\d+)[^\n]*\n([\s\S]*?)(?=\n\s*\n|$)/g;
+  const sec = (h, m, s, ms) => (parseInt(h || '0') * 3600) + parseInt(m) * 60 + parseInt(s) + parseInt(ms.padEnd(3, '0').slice(0, 3)) / 1000;
+  let m; t = t.replace(/\r/g, '');
+  while ((m = re.exec(t))) out.push({ a: sec(m[1], m[2], m[3], m[4]), b: sec(m[5], m[6], m[7], m[8]), t: m[9].replace(/<[^>]+>/g, '').trim() });
+  return out;
+}
+
+/* ---------- drawing ---------- */
+function wrap(text, maxW, font) {
+  g.font = font; const lines = [];
+  for (const para of String(text).split('\n')) {
+    let line = '';
+    for (const w of para.split(/\s+/).filter(Boolean)) {
+      const t = line ? line + ' ' + w : w;
+      if (g.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
+    }
+    if (line) lines.push(line);
+  }
+  return lines;
+}
+function fitText(text, maxW, maxLines, big, small) {
+  for (let s = big; s >= small; s -= 4) { const f = `900 ${s}px Arial, Helvetica, sans-serif`; const l = wrap(text, maxW, f); if (l.length <= maxLines) return { s, f, l }; }
+  const f = `900 ${small}px Arial, Helvetica, sans-serif`; return { s: small, f, l: wrap(text, maxW, f).slice(0, maxLines) };
+}
+function strokeText(lines, x, y, size, fill, stroke, lw) {
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  lines.forEach((l, i) => { const yy = y + i * size * 1.12; if (lw) { g.lineWidth = lw; g.strokeStyle = stroke; g.strokeText(l, x, yy); } g.fillStyle = fill; g.fillText(l, x, yy); });
+}
+function draw(outT, total) {
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  if (loaded && vid.videoWidth) {
+    const vw = vid.videoWidth, vh = vid.videoHeight, mode = $('layout').value, z = parseFloat($('zoom').value);
+    if (mode === 'crop') {
+      const s = Math.max(W / vw, H / vh), dw = vw * s, dh = vh * s;
+      g.drawImage(vid, (W - dw) * parseFloat($('cx').value), (H - dh) / 2, dw, dh);
+    } else {
+      if (mode === 'blur') {
+        const s = Math.max(W / vw, H / vh) * 1.1, dw = vw * s, dh = vh * s;
+        g.save(); g.filter = 'blur(38px) brightness(0.55)'; g.drawImage(vid, (W - dw) / 2, (H - dh) / 2, dw, dh); g.restore();
+      }
+      const s = Math.min(W / vw, H / vh) * z, dw = vw * s, dh = vh * s;
+      g.drawImage(vid, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    }
+  }
+  // captions (source time)
+  const ct = vid.currentTime, cap = caps.find(c => ct >= c.a && ct <= c.b);
+  if (cap) { const r = fitText(cap.t, W - 140, 3, 74, 50); strokeText(r.l, W / 2, H * 0.70, r.s, '#fff', '#000', r.s * 0.22); }
+  // hook
+  const hook = $('hook').value.trim(), when = $('hookWhen').value;
+  if (hook && (when === 'all' || outT <= parseFloat(when))) {
+    const st = $('hookStyle').value, r = fitText(hook, W - 200, 3, 84, 52), lh = r.s * 1.12, top = 230;
+    if (st === 'yellow') strokeText(r.l, W / 2, top + lh / 2, r.s, '#ffd400', '#000', r.s * 0.24);
+    else {
+      g.font = r.f; const bw = Math.max(...r.l.map(l => g.measureText(l).width)) + 80, bh = r.l.length * lh + 50;
+      g.fillStyle = st === 'red' ? '#e8213b' : '#fff'; roundRect(W / 2 - bw / 2, top - 25, bw, bh, 26); g.fill();
+      strokeText(r.l, W / 2, top + lh / 2, r.s, st === 'red' ? '#fff' : '#111', null, 0);
+    }
+  }
+  const cta = $('cta').value.trim();
+  if (cta) { const r = fitText(cta, W - 160, 2, 60, 40); strokeText(r.l, W / 2, H - 300, r.s, '#fff', '#000', r.s * 0.2); }
+  if ($('pbar').checked && total > 0) { g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, H - 22, W, 22); g.fillStyle = '#ffcc2e'; g.fillRect(0, H - 22, W * Math.min(1, outT / total), 22); }
+  if (!isPro) { g.font = '700 30px Arial'; g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText('hookcut', W - 36, H - 48); }
+}
+function roundRect(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+
+function loop() {
+  let outT = 0, total = 0;
+  if (seq) { const sg = seq.segs[seq.i]; total = seq.total; outT = seq.base + Math.min(sg.b - sg.a, Math.max(0, vid.currentTime - sg.a)); }
+  else if (loaded) { const s = segments(); total = s.reduce((t, x) => t + x.b - x.a, 0); }
+  draw(outT, total);
+  $('prog').style.width = total ? (100 * Math.min(1, outT / total)) + '%' : '0';
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- playback sequence (preview + export share it) ---------- */
+const frame = () => new Promise(r => requestAnimationFrame(r));
+const seekTo = t => new Promise(r => { if (Math.abs(vid.currentTime - t) < 0.02) return r(); vid.addEventListener('seeked', r, { once: true }); vid.currentTime = t; });
+async function runSequence(rec) {
+  const segs = segments(), total = segs.reduce((t, x) => t + x.b - x.a, 0);
+  vid.controls = false;
+  if (rec) { // warm up the decoder + audio so the first second doesn't stall in the recording
+    const g0 = monitor ? monitor.gain.value : 1; if (monitor) monitor.gain.value = 0;
+    for (const s of segs) { await seekTo(s.a); await vid.play(); const t0 = performance.now(); while (vid.currentTime < s.a + 0.15 && performance.now() - t0 < 3000) await frame(); vid.pause(); }
+    if (monitor) monitor.gain.value = g0;
+  }
+  seq = { segs, total, i: 0, base: 0, stop: false };
+  for (let i = 0; i < segs.length && !seq.stop; i++) {
+    seq.i = i; await seekTo(segs[i].a);
+    // record continuously (pause/resume mistimes frames in Chrome); the short seek between segments is just held
+    if (rec && rec.state === 'inactive') { await frame(); await frame(); rec.start(250); }
+    await vid.play();
+    await new Promise(res => { const chk = () => { if (seq.stop || vid.currentTime >= segs[i].b || vid.ended) return res(); requestAnimationFrame(chk); }; chk(); });
+    vid.pause();
+    seq.base += segs[i].b - segs[i].a;
+  }
+  const stopped = seq.stop; seq = null; vid.controls = true; return !stopped;
+}
+$('play').onclick = async () => {
+  if (seq) { seq.stop = true; return; }
+  ensureAudio(); $('play').textContent = '■ Stop'; $('exp').disabled = true;
+  await runSequence(null); $('play').textContent = '▶ Preview'; $('exp').disabled = false;
+};
+function pickMime() {
+  for (const m of ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'])
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+  return '';
+}
+$('exp').onclick = async () => {
+  if (seq) return;
+  const mime = pickMime(); if (!mime) { $('status').textContent = 'This browser cannot record video. Use Chrome or Edge on desktop.'; return; }
+  ensureAudio(); exporting = true;
+  $('exp').disabled = $('play').disabled = true; $('dl').innerHTML = '';
+  $('status').textContent = 'Recording… keep this tab open and visible (export runs in real time).';
+  monitor.gain.value = 0;
+  const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...aDest.stream.getAudioTracks()]);
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 10e6, audioBitsPerSecond: 192e3 });
+  const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const done = new Promise(r => rec.onstop = r);
+  const ok = await runSequence(rec);
+  if (rec.state !== 'inactive') rec.stop(); await done;
+  stream.getVideoTracks().forEach(t => t.stop());
+  monitor.gain.value = 1; exporting = false; $('exp').disabled = $('play').disabled = false;
+  if (!ok) { $('status').textContent = 'Export cancelled.'; return; }
+  const blob = new Blob(chunks, { type: mime.split(';')[0] }), ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+  const name = (store.get('lastName', 'clip') + '_short.' + ext).replace(/[^\w.-]+/g, '_');
+  const url = URL.createObjectURL(blob);
+  $('dl').innerHTML = `<a href="${url}" download="${name}">⬇ Download ${name}</a> <span class="small">(${(blob.size / 1e6).toFixed(1)} MB)</span>`;
+  $('status').textContent = 'Done. Post it, then start the submit timer in the Campaign tracker.';
+  window.__lastExport = { size: blob.size, type: blob.type, url };
+};
+
+/* ---------- Pro ---------- */
+function renderPro() {
+  const box = $('proBox');
+  if (isPro) { box.innerHTML = '<p class="small" style="color:var(--ok)">Pro active — no watermark.</p>'; return; }
+  if (!PRO.verifyUrl) { box.innerHTML = '<p class="small">Pro is coming soon.</p>'; return; }
+  box.innerHTML = `<label>License key</label><div class="row"><input id="lic" type="text" placeholder="XXXX-XXXX-XXXX"><button class="btn" id="licGo" style="flex:.35">Unlock</button></div>${PRO.buyUrl ? `<p class="small"><a style="color:var(--acc)" href="${PRO.buyUrl}" target="_blank" rel="noopener">Get Pro</a></p>` : ''}<div class="small" id="licMsg"></div>`;
+  $('licGo').onclick = async () => {
+    $('licMsg').textContent = 'Checking…';
+    try {
+      const r = await fetch(PRO.verifyUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: $('lic').value.trim() }) });
+      const j = await r.json();
+      if (j.valid) { isPro = true; store.set('pro', true); renderPro(); } else $('licMsg').textContent = 'That key is not valid.';
+    } catch (e) { $('licMsg').textContent = 'Could not reach the license server.'; }
+  };
+}
+renderPro();
+
+/* ---------- campaign tracker ---------- */
+let camps = store.get('camps', []);
+const saveC = () => store.set('camps', camps);
+$('cAdd').onclick = () => {
+  const name = $('cName').value.trim(); if (!name) return;
+  camps.unshift({ id: Date.now(), name, link: $('cLink').value.trim(), rate: parseFloat($('cRate').value) || 0, win: Math.max(1, parseInt($('cWin').value) || 30), postedAt: 0, submitted: false, clip: '', warned: false });
+  $('cName').value = $('cLink').value = $('cRate').value = ''; saveC(); renderC();
+};
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+function status(c) {
+  if (c.submitted) return ['p-ok', 'Submitted'];
+  if (!c.postedAt) return ['p-idle', 'Not posted'];
+  const left = c.postedAt + c.win * 60e3 - Date.now();
+  if (left <= 0) return ['p-bad', 'Window closed'];
+  const m = Math.floor(left / 60e3), s = Math.floor(left / 1e3) % 60;
+  return [left < 5 * 60e3 ? 'p-bad' : 'p-warn', `Submit in ${m}:${String(s).padStart(2, '0')}`];
+}
+function renderC() {
+  $('cEmpty').style.display = camps.length ? 'none' : 'block';
+  $('cRows').innerHTML = camps.map(c => {
+    const [cls, txt] = status(c);
+    const nm = c.link && /^https?:\/\//.test(c.link) ? `<a style="color:var(--txt)" href="${esc(c.link)}" target="_blank" rel="noopener">${esc(c.name)}</a>` : esc(c.name);
+    return `<tr data-id="${c.id}"><td>${nm}</td><td>${c.rate ? '$' + c.rate.toFixed(2) : '–'}</td><td><span class="pill ${cls}" data-st>${txt}</span></td>
+      <td><input type="url" data-clip value="${esc(c.clip)}" placeholder="paste the live clip URL"></td>
+      <td style="white-space:nowrap"><button data-act="post">${c.postedAt ? 'Restart timer' : 'Posted now'}</button> <button data-act="sub">${c.submitted ? 'Undo' : 'Submitted'}</button> <button data-act="del">✕</button></td></tr>`;
+  }).join('');
+}
+$('cRows').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = +b.closest('tr').dataset.id, c = camps.find(x => x.id === id);
+  if (b.dataset.act === 'post') { c.postedAt = Date.now(); c.submitted = false; c.warned = false; if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); }
+  if (b.dataset.act === 'sub') c.submitted = !c.submitted;
+  if (b.dataset.act === 'del') camps = camps.filter(x => x.id !== id);
+  saveC(); renderC();
+};
+$('cRows').oninput = e => { if (!e.target.dataset.clip && e.target.dataset.clip !== '') return; const c = camps.find(x => x.id === +e.target.closest('tr').dataset.id); c.clip = e.target.value; saveC(); };
+setInterval(() => {
+  for (const c of camps) {
+    const row = document.querySelector(`tr[data-id="${c.id}"] [data-st]`); if (row) { const [cls, txt] = status(c); row.className = 'pill ' + cls; row.textContent = txt; }
+    if (c.postedAt && !c.submitted && !c.warned && c.postedAt + c.win * 60e3 - Date.now() < 5 * 60e3 && c.postedAt + c.win * 60e3 > Date.now()) {
+      c.warned = true; saveC();
+      try { if (window.Notification && Notification.permission === 'granted') new Notification('Hookcut: 5 minutes left', { body: `Submit your ${c.name} clip now.` }); } catch (e) {}
+    }
+  }
+}, 1000);
+renderC();
+</script>
+</body>
+</html>
