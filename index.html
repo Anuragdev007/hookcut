@@ -12,6 +12,7 @@ body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,-ap
 header{display:flex;align-items:center;gap:16px;padding:12px 18px;border-bottom:1px solid var(--line)}
 header h1{margin:0;font-size:20px;letter-spacing:.5px}
 header h1 b{color:var(--acc)}
+@media(max-width:600px){header{flex-wrap:wrap;gap:6px 12px}header>.small{order:3;flex-basis:100%}}
 nav{display:flex;gap:6px;margin-left:auto}
 nav button{background:none;border:1px solid var(--line);color:var(--mut);padding:7px 14px;border-radius:999px;cursor:pointer;font:inherit}
 nav button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
@@ -107,7 +108,7 @@ td button{background:#2a2a3a;color:var(--txt);border:0;border-radius:7px;padding
     </div>
     <div class="card pro">
       <h3>Hookcut Pro</h3>
-      <div class="small">Free exports carry a small "hookcut" mark. Pro removes it and adds batch export.</div>
+      <div class="small">Free exports carry a small "hookcut" mark. Pro removes it.</div>
       <div id="proBox"></div>
     </div>
   </div>
